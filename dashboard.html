@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<meta charset="UTF-8">
+<title>Loan Dashboard</title>
+</head>
+
+<body>
+
+<h2>Statut des demandes de prêt</h2>
+
+<ul id="events"></ul>
+
+<script>
+
+window.onload = function() {
+
+    const eventList = document.getElementById("events");
+
+    const source = new EventSource("http://localhost:8001/events");
+
+    source.onmessage = function(event) {
+
+        console.log("MESSAGE RECU :", event.data);
+
+        const li = document.createElement("li");
+
+        li.textContent = event.data;
+
+        eventList.appendChild(li);
+
+    };
+
+};
+
+</script>
+
+</body>
+
+</html>

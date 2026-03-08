@@ -1,0 +1,116 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  flower:
+    image: mher/flower
+    ports:
+      - "5555:5555"
+    environment:
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    command: celery flower --broker=amqp://guest:guest@rabbitmq:5672//
+
+  loan_service:
+    build: ./loan_service
+    ports:
+      - "8001:8000"
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  credit_service:
+    build: ./credit_service
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  property_service:
+    build: ./property_service
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  decision_service:
+    build: ./decision_service
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  notification_service:
+    build: ./notification_service
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  document_service:
+    build: ./document_service
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+  
+
+  credit_worker:
+    build: ./credit_service
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    command: celery -A main.celery_app worker --loglevel=info -Q credit_tasks --hostname=credit@%h
+  
+
+  property_worker:
+    build: ./property_service
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    command: celery -A main.celery_app worker --loglevel=info -Q property_tasks --hostname=property@%h
+  
+  document_worker:
+    build: ./document_service
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - CELERY_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    command: celery -A main.celery_app worker --loglevel=info -Q document_tasks --hostname=document@%h
